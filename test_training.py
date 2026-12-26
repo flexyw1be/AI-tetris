@@ -10,6 +10,7 @@ from engine import BOTTOM, ROW, clear_lines, indices, landing, lost, mask
 from figure import Figure
 from fitness_game import play, read_sequence, sequence
 from genetic_algorithm import parse_args, train
+from utility import check_break_lines
 
 
 class PhysicsTests(unittest.TestCase):
@@ -27,6 +28,16 @@ class PhysicsTests(unittest.TestCase):
         self.assertEqual(clear_lines(BOTTOM | (ROW << 170) | mask([150, 182])), (mask([170, 192]), 2))
         self.assertEqual(clear_lines(ROW | BOTTOM), (0, 2))
         self.assertEqual(clear_lines(mask(range(2, 12)))[1], 0)
+
+    def test_colors_follow_blocks_after_two_clears(self):
+        blocks = [150, 182, *range(170, 180), *range(190, 200)]
+        colors = dict.fromkeys(blocks, 3)
+        colors[150] = 0
+        colors[182] = 6
+        remaining, _, score, lines = check_break_lines(blocks, 1.75, 0, 0, colors)
+        self.assertEqual(remaining, [170, 192])
+        self.assertEqual(colors, {170: 0, 192: 6})
+        self.assertEqual((score, lines), (2000, 2))
 
     def test_board_features(self):
         board = mask([170, 190, 191])

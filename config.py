@@ -1,34 +1,16 @@
-from engine import COLORS, FIGURES, POINTS
+from pathlib import Path
+
 import pygame
 
 pygame.init()
 
-# музыка
-pygame.mixer.music.load("data/20.mp3")
-SWITCH_SOUND = pygame.mixer.Sound('data/menu_switch.mp3')
-CLEAR_LINE_SOUND = pygame.mixer.Sound('data/line.mp3')
-
-SCORES_FONT = pygame.font.SysFont('Tahoma', 24)
-MENU_FONT = pygame.font.SysFont('Tahoma', 40)
-
-WIDTH = 700
-HEIGHT = 650
-LEFT = 200
-TOP = 20
-
-BLOCK_SIZE = 30
-WIDTH_SIZE = 10
-HEIGHT_SIZE = 20
-
+WIDTH, HEIGHT = 960, 720
 FPS = 30
+DATA = Path(__file__).parent / "data"
 
-CLEAR_BONUS = 10
-
-ICON = pygame.image.load('data/icon.png')  # path to icon
-LOGO = "data/logo.jpg"
-
-GRID_COLOR = BLOCKS_GRID_COLOR = 'DimGray'
-BACKGROUND_COLOR = MENU_COLOR = 'white'
-BLOCKS_COLOR = 'grey'
-
-FITNESS_PATH = 'data/fitness.txt'
+# Graphics and input also work on machines without a sound device.
+SWITCH_SOUND = None
+AUDIO = bool(pygame.mixer.get_init() and (DATA / "20.mp3").is_file())
+if AUDIO:
+    pygame.mixer.music.load(str(DATA / "20.mp3"))
+    SWITCH_SOUND = pygame.mixer.Sound(str(DATA / "menu_switch.mp3"))

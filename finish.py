@@ -1,30 +1,20 @@
-from config import *
-from utility import *
 import pygame
+
+from ui import overlay, quit_game
 
 
 class Finish:
-    def __init__(self, display, score) -> None:
-        self.running = True
-        self.cur_text = SCORES_FONT.render('Press ENTER', True, 'darkgrey')
-        self.text = MENU_FONT.render('YOU LOSE', True, 'black')
-        self.score = MENU_FONT.render(f"Your score: {score}", True, 'black')
-        self.display = display
-        self.show()
-
-    def show(self) -> None:
-        while self.running:
-            self.display.fill(MENU_COLOR)
-            self.display.blit(self.cur_text, (270, 430))
-            self.display.blit(self.score, (230, 330))
-            self.display.blit(self.text, (250, 230))
+    def __init__(self, display, score):
+        if pygame.mixer.get_init():
             pygame.mixer.music.stop()
-
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    pygame.quit()
-                    raise SystemExit
-                elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_RETURN:
-                        self.running = False
-            pygame.display.flip()
+        overlay(display, "ИГРА ОКОНЧЕНА", score, "ЕЩЁ РАЗ", "ENTER")
+        pygame.display.flip()
+        self.return_home = False
+        while True:
+            event = pygame.event.wait()
+            if event.type == pygame.QUIT:
+                quit_game()
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_ESCAPE):
+                    self.return_home = event.key == pygame.K_ESCAPE
+                    return

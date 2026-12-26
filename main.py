@@ -2,7 +2,8 @@ import argparse
 
 import pygame
 
-from config import BACKGROUND_COLOR, HEIGHT, ICON, WIDTH
+from config import HEIGHT, WIDTH
+from ui import tile
 from game import Game
 
 
@@ -16,6 +17,5 @@ if __name__ == "__main__":
 
     display = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption('AI-Tetris')
-    pygame.display.set_icon(ICON)
-    display.fill(BACKGROUND_COLOR)
+    pygame.display.set_icon(tile(4, 32))
     Game(display, args.model, args.gamma)

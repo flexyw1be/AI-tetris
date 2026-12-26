@@ -1,54 +1,58 @@
-from config import *
-from utility import *
 import pygame
+
+from config import SWITCH_SOUND, WIDTH
+from lettering import logo
+from scenery import draw_sky
+from ui import INK, box, button, hint, quit_game
 
 
 class Menu:
-    def __init__(self, display) -> None:
+    labels = ("СМОТРЕТЬ ИИ", "ИГРАТЬ", "ВЫХОД")
+    buttons = [pygame.Rect(309, y, 342, 68) for y in (301, 385, 469)]
 
-        self.logo = image_load(LOGO, (600, 174))
-
-        self.button_list = [MENU_FONT.render('AI mode', True, 'black'), MENU_FONT.render('Play', True, 'black'),
-                            MENU_FONT.render('Quit', True, 'black')]
-        self.running = True
-        self.cur_text = SCORES_FONT.render('Press ENTER', True, 'darkgrey')
+    def __init__(self, display):
         self.display = display
         self.selected = 0
-        self.mode = 1
-        self.show()
+        self.mode = self.show()
 
-    def show(self) -> None:
-        while self.running:
-            self.display.fill(MENU_COLOR)
-            self.display.blit(self.logo, (65, 70))
-            self.display.blit(self.cur_text, (270, 430))
+    def select(self, index):
+        if index != self.selected:
+            self.selected = index
+            if SWITCH_SOUND:
+                SWITCH_SOUND.play()
 
-            pygame.draw.rect(self.display, 'SpringGreen', pygame.Rect(250, 270 + self.selected * 50 + 5, 40, 40))
-            pygame.draw.rect(self.display, 'black', pygame.Rect(250, 270 + self.selected * 50 + 5, 40, 40), 3)
+    def draw(self):
+        draw_sky(self.display)
+        title = logo(11)
+        self.display.blit(title, title.get_rect(center=(WIDTH // 2, 169)))
+        for i, rect in enumerate(self.buttons):
+            button(self.display, rect, self.labels[i], i == self.selected)
+        box(self.display, (287, 628, 386, 54), INK, 8)
+        hint(self.display, "↑↓", "МЕНЮ", 315, 655)
+        hint(self.display, "ENTER", "ВЫБРАТЬ", 470, 655)
 
-            for n, i in enumerate(self.button_list):
-                self.display.blit(i, (300, 270 + 50 * n))
-
+    def show(self):
+        clock = pygame.time.Clock()
+        while True:
+            self.draw()
+            pygame.display.flip()
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    exit()
-                elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_DOWN:
-                        if self.selected + 1 < len(self.button_list):
-                            self.selected += 1
-                            SWITCH_SOUND.play()
-                    if event.key == pygame.K_UP:
-                        if self.selected - 1 >= 0:
-                            self.selected -= 1
-                            SWITCH_SOUND.play()
-                    if event.key == pygame.K_RETURN:
-                        if self.selected == 1:
-                            self.mode = 1
-                            pygame.mixer.music.play(-1)
-                        elif self.selected == 0:
-                            self.mode = 0
-                            pygame.mixer.music.play(-1)
-                        else:
-                            quit()
-                        self.running = False
-            pygame.display.flip()
+                    quit_game()
+                if event.type == pygame.KEYDOWN:
+                    if event.key in (pygame.K_UP, pygame.K_DOWN):
+                        step = 1 if event.key == pygame.K_DOWN else -1
+                        self.select((self.selected + step) % len(self.labels))
+                    elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                        if self.selected == 2:
+                            quit_game()
+                        return self.selected
+                if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+                    for i, rect in enumerate(self.buttons):
+                        if rect.collidepoint(event.pos):
+                            self.select(i)
+                            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                                if i == 2:
+                                    quit_game()
+                                return i
+            clock.tick(30)

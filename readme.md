@@ -1,12 +1,11 @@
-# Tetris with AI based on genetic algorithm 
+# AI-Tetris
 
-[![forthebadge made-with-python](http://ForTheBadge.com/images/badges/made-with-python.svg)](https://www.python.org/)
+Пиксельная аркада на Pygame. Играйте сами или наблюдайте, как бот с весами,
+подобранными генетическим алгоритмом, планирует размещение фигур.
 
-## Game menu
-![](https://github.com/flexyw1be/AI-tetris/raw/master/data/menu.png)
+![Меню игры](screenshots/menu.png)
 
-## Game
-![](https://github.com/flexyw1be/AI-tetris/raw/master/data/game.png)
+![Игровое поле и подсказки](screenshots/game.png)
 
 ## Запуск
 
@@ -19,8 +18,11 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-В меню выберите **AI mode** или **Play** и нажмите Enter. Вручную управляйте
-стрелками, пробел ставит игру на паузу, Esc на паузе возвращает в меню.
+Выберите **Смотреть ИИ** или **Играть** мышью либо стрелками и Enter.
+Стрелки влево и вправо двигают фигуру, вверх поворачивает, вниз ускоряет.
+Контур на поле показывает место падения. Уровень меняется каждые 30 линий.
+Пробел ставит игру на паузу и возобновляет её. После завершения партии
+Enter начинает новую. На паузе и на экране результатов Esc возвращает в меню.
 
 Без сохранённой модели бот использует семь исходных коэффициентов и γ = 0,5.
 Он перебирает допустимые повороты и столбцы, опускает фигуру до первого
