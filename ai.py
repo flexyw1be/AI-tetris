@@ -1,134 +1,117 @@
-# система «штрафов» для расчета оптимального хода
-HEIGHT = -63
-CLEARS = 368
-HOLES = -538
-BLOCKADES = -815
-BLOCK = 684
-WALL = 758
-FLOOR = 783
+"""Deterministic move search shared by the UI and the trainer."""
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+from typing import NamedTuple
 
-#-63 368 -538 -815 684 758 783
+from engine import BOTTOM, LEFT_EDGE, RIGHT_EDGE, clear_lines, indices, landing, lost, mask, placements
+
+BASE = (-63, 368, -538, -815, 684, 758, 783)
+DEFAULT = BASE + (-65, -280)
+EXTENDED = DEFAULT + (-90, -15, -20, -35, -12, -12)
+MODEL = Path("checkpoints/best.json")
+
+
+class Move(NamedTuple):
+    rotation: int
+    x: int
+    piece: int
+    board: int
+    cleared: int
+    score: float
+
 
 def get_weights():
-    return [HEIGHT, CLEARS, HOLES, BLOCKADES, BLOCK, WALL, FLOOR]
+    return list(BASE)
 
 
-def get_score(lst: list, cords: list, y: int, weights) -> int:
-    height, clears, holes, blockades, block, wall, floor = weights
-    cords = [i + y * 10 for i in cords]
-    # print("чистые линии: ", get_clear_lines(lst))
-    # print("высота: ", get_height(lst, cords))
-    # print("дырки: ", get_holes(lst, cords))
-    # print("блоки: ", get_taken_blocks(lst, cords))
-    # print("стены: ", get_taken_walls(lst, cords))
-    # print("пол: ", get_taken_floor(lst, cords))
-
-    summ = height * get_height(lst, cords) + \
-           clears * get_clear_lines(lst) + \
-           holes * get_holes(lst, cords) + \
-           block * get_taken_blocks(lst, cords) + \
-           wall * get_taken_walls(lst, cords) + \
-           floor * get_taken_floor(lst, cords) + \
-           blockades * get_blockades(lst, cords)
-    # print("штраф:", summ)
-    return summ
+def load_model(path=MODEL):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    weights = tuple(float(w) for w in data["weights"])
+    gamma = float(data.get("gamma", 0))
+    if len(weights) not in (7, 9, 15) or not all(map(math.isfinite, weights)):
+        raise ValueError("Expected 7, 9 or 15 finite weights")
+    if not 0 <= gamma <= 1:
+        raise ValueError("gamma must be in [0, 1]")
+    return weights, gamma
 
 
-def get_blockades(lst: list, cords: list) -> int:
-    s = 0
-    for cord in cords:
-        if cord // 10 <= 18:
-            if cord + 10 not in lst and cord + 20 not in lst:
-                s += 1
-    return s
+@lru_cache(maxsize=4096)
+def geometry(piece):
+    height = sum(20 - cell // 10 for cell in indices(piece))
+    neighbors = ((piece & ~LEFT_EDGE) >> 1) | ((piece & ~RIGHT_EDGE) << 1)
+    neighbors |= (piece << 10) | (piece >> 10)
+    walls = (piece & (LEFT_EDGE | RIGHT_EDGE)).bit_count()
+    floor = (piece & BOTTOM).bit_count()
+    return height, neighbors, walls, floor
 
 
-def get_taken_blocks(lst, cords):
-    # print(cords)
-    s = set()
-    for i in cords:
-        if 0 < i % 10 < 9:
-            if i - 1 in lst and i - 1 not in cords:
-                s.add(i - 1)
-            if i + 1 in lst and i + 1 not in cords:
-                s.add(i + 1)
-        if i - 10 in lst and i - 10 not in cords:
-            s.add(i - 10)
-        if i + 10 in lst and i + 10 not in cords:
-            s.add(i + 10)
-    return len(s)
+def field_features(board, extended):
+    heights = []
+    depth = 0
+    for x in range(10):
+        column = board & (LEFT_EDGE << x)
+        height = 0
+        if column:
+            top = (column & -column).bit_length() - 1
+            height = 20 - top // 10
+        heights.append(height)
+        if extended:
+            # Each occupied cell contributes once per unfilled cell below it.
+            blocks_below = 0
+            while column:
+                depth += 19 - (column.bit_length() - 1) // 10 - blocks_below
+                column ^= 1 << (column.bit_length() - 1)
+                blocks_below += 1
+    bumpiness = sum(abs(a - b) for a, b in zip(heights, heights[1:]))
+    holes = sum(heights) - board.bit_count()
+    if not extended:
+        return bumpiness, holes
+    sides = [20, *heights, 20]
+    wells = sum(max(0, min(sides[x], sides[x + 2]) - h)
+                for x, h in enumerate(heights))
+    horizontal = ((board ^ (board >> 1)) & ~RIGHT_EDGE).bit_count()
+    vertical = ((board ^ (board >> 10)) & ~BOTTOM).bit_count()
+    return bumpiness, holes, max(heights), sum(heights), depth, wells, horizontal, vertical
 
 
-def get_taken_walls(lst, cords):
-    summ = 0
-    for i in cords:
-        if i % 10 == 0:
-            summ += 1
-        if i % 10 == 9:
-            summ += 1
-    return summ
+def evaluate(board, piece, after, cleared, weights):
+    height, neighbors, walls, floor = geometry(piece)
+    occupied = board | piece
+    gaps = piece & ~BOTTOM & ~(occupied >> 10)
+    deep = gaps & ~(BOTTOM >> 10) & ~(occupied >> 20)
+    # Archived weights used two units per completed row.
+    value = (weights[0] * height + weights[1] * 2 * cleared
+             + weights[2] * gaps.bit_count() + weights[3] * deep.bit_count()
+             + weights[4] * (neighbors & board).bit_count()
+             + weights[5] * walls + weights[6] * floor)
+    if len(weights) > 7:
+        features = field_features(after, len(weights) == 15)
+        value += sum(w * f for w, f in zip(weights[7:], features))
+    return value
 
 
-def get_taken_floor(lst, cords):
-    summ = 0
-    for i in range(190, 200):
-        if i in cords:
-            summ += 1
-    return summ
+def get_score(lst, cords, y, weights):
+    piece = mask(cell + y * 10 for cell in cords)
+    occupied = mask(lst) | piece
+    after, cleared = clear_lines(occupied)
+    return evaluate(occupied ^ piece, piece, after, cleared, weights)
 
 
-def get_column_heights(lst):
-    # get the hights of each column
-    heghts = [0 for i in range(10)]
-
-    for y in range(19, -1, -1):
-        for x in range(10):
-            if y * 10 + x in lst:
-                heghts[x] = y
-
-    return heghts
-def get_holes(lst, cords):
-    s = 0
-    for cord in cords:
-        if cord // 10 < 19:
-            if cord + 10 not in lst:
-                s += 1
-    return s
-
-
-    # s = 0
-    # for i in range(1, 190):
-    #     if i > 189:
-    #         if i % 10 == 9:
-    #             if i - 10 in lst and i - 1 in lst and i not in lst:
-    #                 s += 1
-    #         elif i % 10 == 0:
-    #             if i - 10 in lst and i + 1 in lst and i not in lst:
-    #                 s += 1
-    #         else:
-    #             if i - 10 in lst and i + 1 in lst and i - 1 in lst and i not in lst:
-    #                 s += 1
-    #     else:
-    #         if i % 10 == 9:
-    #             if i - 10 in lst and i + 10 in lst and i - 1 in lst and i not in lst:
-    #                 s += 1
-    #         elif i % 10 == 0:
-    #             if i - 10 in lst and i + 10 in lst and i + 1 in lst and i not in lst:
-    #                 s += 1
-    #         else:
-    #             if i - 10 in lst and i + 10 in lst and i + 1 in lst and i - 1 in lst and i not in lst:
-    #                 s += 1
-    # return s
-
-
-def get_clear_lines(lst):
-    s = 0
-    lst = sorted(lst)
-    for i in range(0, 191, 10):
-        if (i + 9 in lst and i in lst) and lst.index(i + 9) - lst.index(i) == 9:
-            s += 2
-    return s
-
-
-def get_height(lst, cords):
-    return sum([20 - x // 10 for x in cords])
+def choose_move(board, kind, weights=DEFAULT, next_kind=None, gamma=0):
+    best = None
+    for rotation, x, spawn in placements(kind):
+        piece = landing(board, spawn)
+        if piece is None:
+            continue
+        after, cleared = clear_lines(board | piece)
+        value = evaluate(board, piece, after, cleared, weights)
+        if lost(after):
+            value = -math.inf
+        elif gamma and next_kind is not None:
+            future = choose_move(after, next_kind, weights)
+            value = value + gamma * future.score if future else -math.inf
+        if best is None or value > best.score:
+            best = Move(rotation, x, piece, after, cleared, value)
+    return best

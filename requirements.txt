@@ -1,0 +1,5 @@
+pygame>=2.5
+numpy>=1.24
+deap>=1.4,<2
+matplotlib>=3.7
+peewee>=3.17

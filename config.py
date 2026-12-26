@@ -1,3 +1,4 @@
+from engine import COLORS, FIGURES, POINTS
 import pygame
 
 pygame.init()
@@ -25,29 +26,6 @@ CLEAR_BONUS = 10
 
 ICON = pygame.image.load('data/icon.png')  # path to icon
 LOGO = "data/logo.jpg"
-
-FIGURES = [
-    [[3, 4, 5, 6], [5, 15, 25, 35]],
-    [[4, 5, 14, 15], [4, 5, 14, 15]],
-    [[4, 5, 15, 16], [5, 15, 14, 24]],
-    [[5, 6, 14, 15], [5, 15, 16, 26]],
-    [[5, 14, 15, 16], [5, 15, 16, 25], [4, 5, 6, 15], [5, 14, 15, 25]],
-    [[4, 5, 6, 16], [5, 15, 25, 24], [4, 14, 15, 16], [5, 6, 15, 25]],
-    [[14, 4, 5, 6], [4, 5, 15, 25], [6, 14, 15, 16], [5, 15, 25, 26]]
-]
-
-POINTS = {0:0, 1: 1000, 2: 2000, 3:6000, 4:24000}
-
-# цвета
-COLORS = [
-    'DeepSkyBlue',
-    'DarkViolet',
-    'Salmon',
-    'Cyan',
-    'Yellow',
-    'Crimson',
-    'LimeGreen'
-]
 
 GRID_COLOR = BLOCKS_GRID_COLOR = 'DimGray'
 BACKGROUND_COLOR = MENU_COLOR = 'white'

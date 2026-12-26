@@ -1,105 +1,45 @@
-import numpy.random
+from random import randrange
 
-from config import *
-from random import *
-import pygame
-import numpy as np
-import copy
+from engine import COLORS, FIGURES, can_fall, mask
 
 
 class Figure:
-    def __init__(self, x: int, y: int, type=12) -> None:
+    def __init__(self, x, y, type=None):
         self.x, self.y = x, y
-        # if type !=12:
-        self.type = self.get_type()
-        #     print(1)
-        # else:
-        # self.type = type
-        # print(self.type)
-        # self.set_type()
+        self.type = randrange(len(FIGURES)) if type is None else type
+        if not 0 <= self.type < len(FIGURES):
+            raise ValueError("Invalid piece type")
         self.color = COLORS[self.type]
-        self.rotation = randrange(0, len(FIGURES[self.type]) - 1)
-        self.cords = copy.deepcopy(FIGURES[self.type][self.rotation])
+        self.rotation = randrange(len(FIGURES[self.type]))
         self.life = True
+        self.update()
 
-    def get_type(self):
-        return numpy.random.randint(0, 7)
+    def update(self):
+        shape = FIGURES[self.type][self.rotation]
+        self.cords = [cell + 10 * self.y + self.x for cell in shape]
 
-    def set_type(self) -> None:
-        self.type = randrange(0, len(FIGURES) - 1)
+    def move_y(self, blocks):
+        if can_fall(mask(blocks), mask(self.cords)):
+            self.y += 1
+            self.update()
+        else:
+            self.life = False
 
-    def move_y(self, lst: list) -> None:
-        if not self.check_y(1, lst):
+    def _try_position(self, x, rotation, blocks):
+        shape = FIGURES[self.type][rotation]
+        if any(not 0 <= cell % 10 + x < 10 for cell in shape):
             return
-        self.y += 1
-        self.update()
-
-    def rotate_right(self, lst: list) -> None:
-        old_rotation = self.rotation
-        self.rotation = (self.rotation + 1) % len(FIGURES[self.type])
-
-        self.cords = copy.deepcopy(FIGURES[self.type][self.rotation])
-        if not self.intersects(lst, self.cords) or not self.check_rotate():
-            self.rotation = old_rotation
-            self.cords = copy.deepcopy(FIGURES[self.type][self.rotation])
-
-        self.update()
-
-    def update(self) -> None:
-        for n in range(len(self.cords)):
-            self.cords[n] = 10 * self.y + self.x + copy.deepcopy(FIGURES[self.type][self.rotation][n])
-
-    def intersects(self, lst: list, cords: list) -> bool:
-        for cord in cords:
-            if cord + 10 * self.y + self.x in lst:
-                return False
-        return True
-
-    def check_rotate(self) -> bool:
-        for cord in self.cords:
-            if self.x + cord % 10 < 0 or self.x + cord % 10 > 9:
-                return False
-        return True
-
-    def check_x(self, x: int, lst: list):
-        for cord in self.cords:
-            if cord + x in lst or cord % 10 + x < 0 or cord % 10 + x > 9:
-                return False
-        return x
-
-    def check_ai(self, y: int, lst: list) -> bool:
-        g = set([cord % 10 for cord in self.cords])
-        for cord in self.cords:
-            if cord + 10 * y in lst or (cord // 10 + y) // 20 >= 1:
-                return False
-        for x in range(min(g), max(g) + 1):
-            for y1 in range(y + 1):
-                if y1 * 10 + x in lst:
-                    return False
-
-        return True
-
-    def check_y(self, y: int, lst: list) -> bool:
-        for cord in self.cords:
-            if cord + 10 * y in lst:
-                self.add_block(lst, cord)
-                self.life = False
-                return False
-            if (cord // 10 + y) // 20 >= 1:
-                self.add_block(lst, cord)
-                self.life = False
-                return False
-        return True
-
-    def move_x(self, x: int, lst: list) -> None:
-        if not self.check_x(x, lst):
+        cells = [cell + 10 * self.y + x for cell in shape]
+        if any(cell >= 200 or cell in blocks for cell in cells):
             return
-        self.x += x
-        self.update()
+        self.x, self.rotation, self.cords = x, rotation, cells
 
-    def add_block(self, lst: list, block: int) -> list:
-        lst.append(block)
-        return lst
+    def rotate_right(self, blocks):
+        rotation = (self.rotation + 1) % len(FIGURES[self.type])
+        self._try_position(self.x, rotation, blocks)
 
-    def __str__(self) -> str:
-        return f'{self.cords}'
+    def move_x(self, x, blocks):
+        self._try_position(self.x + x, self.rotation, blocks)
+
+    def __str__(self):
+        return str(self.cords)

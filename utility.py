@@ -1,6 +1,6 @@
 import pygame
 from config import *
-from random import randint
+from engine import clear_lines, indices, mask
 
 
 def image_load(path, size, alpha=True):
@@ -36,25 +36,9 @@ def draw_blocks(display, x: int, y: int) -> None:
                      pygame.Rect(LEFT + x * BLOCK_SIZE, y * BLOCK_SIZE + TOP, BLOCK_SIZE, BLOCK_SIZE), 2)
 
 
-def line_go_down(ind: int, lst: list) -> list:
-    for i in range(0, ind):
-        if i in lst:
-            lst[lst.index(i)] += 10
-    return lst
-
-
-def check_break_lines(lst: list, g: int, score: int, lines: int) -> [list, int, int, int]:
-    lst = sorted(lst)
-    cnt = 0
-    for i in range(0, 191, 10):
-        if (i + 9 in lst and i in lst) and lst.index(i + 9) - lst.index(i) == 9:
-            # CLEAR_LINE_SOUND.play()
-            for j in range(i, i + 10):
-                lst.remove(j)
-            line_go_down(i, lst)
-            cnt += 1
-            lines += 1
-            g = 1.75 + lines // 30
-    score += POINTS[cnt]
-    return lst, g, score, lines
-
+def check_break_lines(lst, g, score, lines):
+    board, cleared = clear_lines(mask(lst))
+    lines += cleared
+    if cleared:
+        g = 1.75 + lines // 30
+    return list(indices(board)), g, score + POINTS[cleared], lines
